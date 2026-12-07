@@ -1,4 +1,27 @@
 # job-feed-starter (practice repo for a hiring task)
 
 A small Python job feed. `jobfeed/feed.py` cleans `data/jobs.json` (325 fictional posts) into a fresher-only feed.
-Run the tests: `pip install pytest && pytest -q`. Three tests fail today. See `ISSUE.md`.
+See `ISSUE.md` for the task and `NOTES.md` for what changed.
+
+## Tests
+
+```
+pip install pytest && pytest -q
+```
+
+## API (backend track)
+
+```
+python -m jobfeed.api            # http://127.0.0.1:8000, or set PORT
+curl "http://127.0.0.1:8000/jobs?city=Pune&q=analyst"
+```
+
+`GET /jobs` returns a JSON array of posts sorted newest first, with the count in the `X-Total-Count` header.
+
+| param          | meaning                                                         |
+|----------------|-----------------------------------------------------------------|
+| `city`         | city name; case and aliases are ignored (`bangalore` = Bengaluru) |
+| `q`            | case-insensitive substring of the job title                    |
+| `fresher_only` | `true` (default) or `false`                                    |
+
+The API has no dependencies outside the standard library. `api/index.py` and `vercel.json` deploy the same handler to Vercel.
