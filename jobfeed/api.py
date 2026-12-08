@@ -13,7 +13,8 @@ from jobfeed.feed import load, search
 
 JOBS = load()
 TRUE, FALSE = {"1", "true", "yes"}, {"0", "false", "no"}
-JOBS_PATHS = {"/jobs", "/api/index", "/api/jobs"}  # Vercel may hand us the rewritten path
+JOBS_PATHS = {"/jobs", "/api/index"}  # Vercel passes the rewritten path (see vercel.json)
+HEALTH_PATHS = {"/health", "/api/health"}
 
 
 def route(method, path, query):
@@ -23,7 +24,7 @@ def route(method, path, query):
     if method not in ("GET", "HEAD"):
         return 405, {"error": "method not allowed"}, {"Allow": "GET, HEAD, OPTIONS"}
     path = path.rstrip("/") or "/"
-    if path == "/health":
+    if path in HEALTH_PATHS:
         return 200, {"ok": True}, {}
     if path not in JOBS_PATHS:
         return 404, {"error": "not found", "try": "/jobs?city=Pune&q=analyst"}, {}

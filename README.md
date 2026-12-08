@@ -3,6 +3,8 @@
 A small Python job feed. `jobfeed/feed.py` cleans `data/jobs.json` (325 fictional posts) into a fresher-only feed.
 See `ISSUE.md` for the task and `NOTES.md` for what changed.
 
+**Live API:** https://beep-job-feed-eight.vercel.app/jobs?city=Pune&q=analyst
+
 ## Tests
 
 ```
