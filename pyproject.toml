@@ -1,3 +1,13 @@
+[project]
+name = "jobfeed"
+version = "0.1.0"
+description = "Fresher job feed with a GET /jobs search endpoint"
+requires-python = ">=3.9"
+dependencies = []
+
+[tool.uv]
+package = false
+
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]

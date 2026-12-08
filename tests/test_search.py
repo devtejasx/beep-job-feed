@@ -73,3 +73,22 @@ def test_http_endpoint():
             assert e.code == 400
     finally:
         server.shutdown()
+
+
+def test_wsgi_app_matches_search():
+    from wsgiref.util import setup_testing_defaults
+    from jobfeed.api import app
+
+    def call(path, query=""):
+        env = {"PATH_INFO": path, "QUERY_STRING": query}
+        setup_testing_defaults(env)
+        seen = {}
+        body = b"".join(app(env, lambda s, h: seen.update(status=s, headers=dict(h))))
+        return seen["status"], seen["headers"], body
+
+    status, headers, body = call("/jobs", "city=bangalore&q=engineer")
+    assert status.startswith("200") and headers["Content-Type"].startswith("application/json")
+    assert json.loads(body) == search(JOBS, city="bangalore", role_contains="engineer")
+    assert call("/api/index", "city=Pune")[0].startswith("200")
+    assert call("/jobs", "fresher_only=maybe")[0].startswith("400")
+    assert call("/nope")[0].startswith("404")

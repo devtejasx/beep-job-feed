@@ -1,9 +1,11 @@
 """GET /jobs?city=Pune&q=analyst -> JSON array of fresher posts, newest first.
 
 Standard library only. Run locally with `python -m jobfeed.api` (port 8000, or $PORT).
-The same handler class is what Vercel runs (see api/index.py).
+`app` is a WSGI callable and `JobsHandler` a BaseHTTPRequestHandler; both share `route()`,
+so the same code runs locally and on Vercel (see api/index.py).
 """
 import json, os
+from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
@@ -11,40 +13,61 @@ from jobfeed.feed import load, search
 
 JOBS = load()
 TRUE, FALSE = {"1", "true", "yes"}, {"0", "false", "no"}
+JOBS_PATHS = {"/jobs", "/api/index", "/api/jobs"}  # Vercel may hand us the rewritten path
+
+
+def route(method, path, query):
+    """Return (status, body, extra_headers). body=None means no content."""
+    if method == "OPTIONS":
+        return 204, None, {}
+    if method not in ("GET", "HEAD"):
+        return 405, {"error": "method not allowed"}, {"Allow": "GET, HEAD, OPTIONS"}
+    path = path.rstrip("/") or "/"
+    if path == "/health":
+        return 200, {"ok": True}, {}
+    if path not in JOBS_PATHS:
+        return 404, {"error": "not found", "try": "/jobs?city=Pune&q=analyst"}, {}
+
+    params = {k: v[-1] for k, v in parse_qs(query).items()}
+    fresher = params.get("fresher_only", "true").strip().lower()
+    if fresher not in TRUE | FALSE:
+        return 400, {"error": "fresher_only must be true or false"}, {}
+    results = search(JOBS, city=params.get("city"), role_contains=params.get("q"),
+                     fresher_only=fresher in TRUE)
+    return 200, results, {"X-Total-Count": str(len(results))}
+
+
+def _encode(status, body, extra):
+    headers = {"Access-Control-Allow-Origin": "*", "Access-Control-Expose-Headers": "X-Total-Count", **extra}
+    data = b""
+    if body is not None:
+        data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        headers["Content-Type"] = "application/json; charset=utf-8"
+        headers["Content-Length"] = str(len(data))
+    return data, headers
+
+
+def app(environ, start_response):
+    status, body, extra = route(environ.get("REQUEST_METHOD", "GET"), environ.get("PATH_INFO", "/"),
+                                environ.get("QUERY_STRING", ""))
+    data, headers = _encode(status, body, extra)
+    start_response(f"{status} {HTTPStatus(status).phrase}", list(headers.items()))
+    return [b""] if environ.get("REQUEST_METHOD") == "HEAD" else [data]
 
 
 class JobsHandler(BaseHTTPRequestHandler):
-    def do_GET(self):
+    def _handle(self):
         url = urlsplit(self.path)
-        path = url.path.rstrip("/") or "/"
-        if path == "/health":
-            return self._send(200, {"ok": True})
-        if path != "/jobs":
-            return self._send(404, {"error": "not found", "try": "/jobs?city=Pune&q=analyst"})
-
-        params = {k: v[-1] for k, v in parse_qs(url.query).items()}
-        fresher = params.get("fresher_only", "true").strip().lower()
-        if fresher not in TRUE | FALSE:
-            return self._send(400, {"error": "fresher_only must be true or false"})
-        results = search(JOBS, city=params.get("city"), role_contains=params.get("q"),
-                         fresher_only=fresher in TRUE)
-        self._send(200, results, {"X-Total-Count": str(len(results))})
-
-    def do_OPTIONS(self):
-        self._send(204, None)
-
-    def _send(self, status, body, headers=None):
-        data = b"" if body is None else json.dumps(body, ensure_ascii=False).encode("utf-8")
+        status, body, extra = route(self.command, url.path, url.query)
+        data, headers = _encode(status, body, extra)
         self.send_response(status)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Expose-Headers", "X-Total-Count")
-        for k, v in (headers or {}).items():
+        for k, v in headers.items():
             self.send_header(k, v)
-        if body is not None:
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(data)))
         self.end_headers()
-        self.wfile.write(data)
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
+    do_GET = do_HEAD = do_OPTIONS = do_POST = _handle
 
 
 def serve(port=None):

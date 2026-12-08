@@ -24,4 +24,4 @@ curl "http://127.0.0.1:8000/jobs?city=Pune&q=analyst"
 | `q`            | case-insensitive substring of the job title                    |
 | `fresher_only` | `true` (default) or `false`                                    |
 
-The API has no dependencies outside the standard library. `api/index.py` and `vercel.json` deploy the same handler to Vercel.
+The API has no dependencies outside the standard library. `api/index.py` and `vercel.json` deploy the same code to Vercel as a WSGI app.
