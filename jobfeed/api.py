@@ -13,8 +13,8 @@ from jobfeed.feed import load, search
 
 JOBS = load()
 TRUE, FALSE = {"1", "true", "yes"}, {"0", "false", "no"}
-JOBS_PATHS = {"/jobs", "/api/index"}  # Vercel passes the rewritten path (see vercel.json)
-HEALTH_PATHS = {"/health", "/api/health"}
+JOBS_PATHS = {"/jobs", "/api/index"}  # /api/index = the Vercel entrypoint file itself
+HEALTH_PATHS = {"/health"}
 
 
 def route(method, path, query):
