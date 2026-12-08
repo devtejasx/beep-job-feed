@@ -93,3 +93,5 @@ def test_wsgi_app_matches_search():
     assert call("/jobs", "fresher_only=maybe")[0].startswith("400")
     assert call("/nope")[0].startswith("404")
     assert json.loads(call("/health")[2]) == {"ok": True}
+    status, headers, body = call("/")
+    assert status.startswith("200") and headers["Content-Type"].startswith("text/html") and b"/jobs" in body

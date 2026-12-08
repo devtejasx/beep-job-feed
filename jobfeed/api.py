@@ -1,10 +1,12 @@
 """GET /jobs?city=Pune&q=analyst -> JSON array of fresher posts, newest first.
 
 Standard library only. Run locally with `python -m jobfeed.api` (port 8000, or $PORT).
+`/` serves a small mobile-first page (jobfeed/index.html) that reads from /jobs.
 `app` is a WSGI callable and `JobsHandler` a BaseHTTPRequestHandler; both share `route()`,
 so the same code runs locally and on Vercel (see api/index.py).
 """
 import json, os
+from pathlib import Path
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
@@ -12,18 +14,21 @@ from urllib.parse import parse_qs, urlsplit
 from jobfeed.feed import load, search
 
 JOBS = load()
+PAGE = (Path(__file__).resolve().parent / "index.html").read_bytes()
 TRUE, FALSE = {"1", "true", "yes"}, {"0", "false", "no"}
 JOBS_PATHS = {"/jobs", "/api/index"}  # /api/index = the Vercel entrypoint file itself
 HEALTH_PATHS = {"/health"}
 
 
 def route(method, path, query):
-    """Return (status, body, extra_headers). body=None means no content."""
+    """Return (status, body, extra_headers). body: JSON-able, raw bytes, or None (no content)."""
     if method == "OPTIONS":
         return 204, None, {}
     if method not in ("GET", "HEAD"):
         return 405, {"error": "method not allowed"}, {"Allow": "GET, HEAD, OPTIONS"}
     path = path.rstrip("/") or "/"
+    if path == "/":
+        return 200, PAGE, {"Content-Type": "text/html; charset=utf-8"}
     if path in HEALTH_PATHS:
         return 200, {"ok": True}, {}
     if path not in JOBS_PATHS:
@@ -41,7 +46,10 @@ def route(method, path, query):
 def _encode(status, body, extra):
     headers = {"Access-Control-Allow-Origin": "*", "Access-Control-Expose-Headers": "X-Total-Count", **extra}
     data = b""
-    if body is not None:
+    if isinstance(body, bytes):
+        data = body
+        headers["Content-Length"] = str(len(data))
+    elif body is not None:
         data = json.dumps(body, ensure_ascii=False).encode("utf-8")
         headers["Content-Type"] = "application/json; charset=utf-8"
         headers["Content-Length"] = str(len(data))

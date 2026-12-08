@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fresher Job Feed</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#16181d; --muted:#5b6170; --line:#e3e6eb; --accent:#2457d6; --chip:#eef2fb; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1115; --card:#181b21; --text:#e9ebef; --muted:#9aa1ae; --line:#2a2f38; --accent:#7ea2ff; --chip:#1f2533; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  header { position:sticky; top:0; z-index:1; background:var(--bg); padding:16px 16px 10px; border-bottom:1px solid var(--line); }
+  h1 { font-size:1.25rem; margin:0 0 10px; }
+  .controls { display:flex; flex-direction:column; gap:8px; }
+  select, input { width:100%; font:inherit; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--text); }
+  .meta { margin-top:8px; font-size:.875rem; color:var(--muted); display:flex; justify-content:space-between; gap:8px; }
+  .meta a { color:var(--accent); }
+  main { padding:12px 16px 32px; display:grid; gap:10px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .card h2 { font-size:1rem; margin:0 0 2px; }
+  .card h2 a { color:inherit; text-decoration:none; }
+  .card h2 a:hover { color:var(--accent); }
+  .company { color:var(--muted); font-size:.9rem; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .chip { background:var(--chip); border-radius:999px; padding:2px 10px; font-size:.8rem; }
+  .empty { text-align:center; color:var(--muted); padding:40px 0; }
+  @media (min-width: 700px) {
+    header, main { max-width:760px; margin:0 auto; }
+    .controls { flex-direction:row; }
+    select { max-width:220px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Fresher Job Feed</h1>
+  <div class="controls">
+    <select id="city" aria-label="City"><option value="">All cities</option></select>
+    <input id="q" type="search" placeholder="Search role, e.g. analyst" aria-label="Search role" autocomplete="off">
+  </div>
+  <div class="meta"><span id="count">Loading…</span><a id="api" href="/jobs">View as JSON</a></div>
+</header>
+<main id="list" aria-live="polite"></main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = (d) => { const t = new Date(d + "T00:00:00"); return isNaN(t) ? d : t.toLocaleDateString(undefined, {day:"numeric", month:"short", year:"numeric"}); };
+
+async function load() {
+  const params = new URLSearchParams();
+  if ($("city").value) params.set("city", $("city").value);
+  if ($("q").value.trim()) params.set("q", $("q").value.trim());
+  const url = "/jobs" + (params.toString() ? "?" + params : "");
+  $("api").href = url;
+  history.replaceState(null, "", params.toString() ? "?" + params : location.pathname);
+  try {
+    const jobs = await (await fetch(url)).json();
+    $("count").textContent = jobs.length + (jobs.length === 1 ? " job" : " jobs");
+    $("list").innerHTML = jobs.length ? jobs.map((j) => `
+      <article class="card">
+        <h2><a href="${esc(j.url)}" target="_blank" rel="noopener">${esc(j.title)}</a></h2>
+        <div class="company">${esc(j.company)}</div>
+        <div class="chips"><span class="chip">${esc(j.city)}</span><span class="chip">${esc(j.experience)}</span><span class="chip">Posted ${esc(fmt(j.posted_on))}</span></div>
+      </article>`).join("") : '<p class="empty">No fresher jobs match. Try another city or search.</p>';
+  } catch (e) {
+    $("count").textContent = "Could not load jobs";
+    $("list").innerHTML = '<p class="empty">Something went wrong. Please refresh.</p>';
+  }
+}
+
+async function init() {
+  const start = new URLSearchParams(location.search);
+  const all = await (await fetch("/jobs")).json();
+  [...new Set(all.map((j) => j.city))].sort().forEach((c) => $("city").add(new Option(c, c)));
+  if (start.get("city")) $("city").value = start.get("city");
+  if (start.get("q")) $("q").value = start.get("q");
+  let t;
+  $("city").addEventListener("change", load);
+  $("q").addEventListener("input", () => { clearTimeout(t); t = setTimeout(load, 200); });
+  load();
+}
+init();
+</script>
+</body>
+</html>
